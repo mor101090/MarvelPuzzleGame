@@ -29,6 +29,7 @@ function saveSettings() {
 // =====================
 // Settings Modal
 // =====================
+const resetTipsBtn = document.getElementById("resetTipsBtn");
 const settingsModal = document.getElementById("settingsModal");
 const settingsToggles = {
   sound: document.getElementById("soundToggle"),
@@ -40,6 +41,7 @@ function openSettings() {
   Object.entries(settingsToggles).forEach(([key, input]) => {
     if (input) input.checked = settings[key];
   });
+  if (resetTipsBtn) resetTipsBtn.textContent = "Show tips again";
   settingsModal?.classList.remove("hidden");
 }
 
@@ -64,7 +66,7 @@ document.querySelectorAll("[data-open-settings]").forEach(btn => {
 document.getElementById("closeSettingsBtn")?.addEventListener("click", closeSettings);
 
 // מחזיר את המדריכים הקצרים, כדי לראות אותם שוב
-document.getElementById("resetTipsBtn")?.addEventListener("click", (e) => {
+resetTipsBtn?.addEventListener("click", (e) => {
   window.tutorialHook?.reset();
   e.currentTarget.textContent = "Tips will show again";
 });

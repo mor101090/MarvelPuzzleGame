@@ -4,6 +4,85 @@ All notable changes to Marvel Puzzle Game are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/): new features bump the
 minor number (0.X.0), bug fixes only bump the patch number (0.0.X).
 
+## [0.36.3] (`5e8c1c7`) - Audit and bug fixes
+### Fixed
+- **Play after a finished level** opened the solved board with no way to go on. It now goes to the next
+  level (or to the boss that was just opened).
+- **Wrong title after a boss:** going back home and pressing Play showed `BOSS 1` above a regular level.
+- **Music:** it starts on the first tap on a touch screen (it took two), no longer stops after the first
+  visit to the Boss screen, and leaving the Boss screen quickly no longer leaves the boss track playing.
+- **Picture window:** the previous level's picture stayed on screen under the new level's name until the new
+  one loaded. The small picture now shows at once and is replaced by the large one.
+- **A picture that fails to load** left an empty screen, and Play did not try again. There is now a message
+  inside the page, and Play loads the level again.
+- **Tips:** with blocked storage (private window) they came back on every level; the boss tip could open on the
+  home screen; Escape closes a tip; "Show tips again" gets its text back.
+- **Zoom:** zooming or turning the phone while holding a piece dropped it in the wrong cell, and lifting one of
+  three fingers made the zoom jump.
+- **Boss:** leaving the window in the middle of a drag no longer leaves the stage stuck, and the stage is not
+  4 px too tall the first time.
+- Two quick moves in a row no longer cut the glide of the pieces.
+- With `UNLOCK_ALL_LEVELS = false`, boss N opens when the last level of its group is solved, the same moment
+  as the next group.
+- A stray `}` in `style.css` cancelled the rule after it.
+- This changelog had no entries for 0.30.0 to 0.36.2, so `tools/rollback.py` could not find those versions.
+
+## [0.36.2] (`0661300`) - Star limits by number of pieces
+### Changed
+- The star limits open up as a level has more pieces.
+
+## [0.36.1] (`9e09369`) - Longer glide
+### Changed
+- Swapped pieces glide a little longer, with a shadow while they move.
+
+## [0.36.0] (`4559684`) - Pieces glide
+### Added
+- Pieces glide to their new places when swapped, and lift when picked up.
+
+## [0.35.2] (`c6b59cd`) - Sound comes back
+### Fixed
+- The audio restarts when you return to the game, including on iPhone.
+
+## [0.35.1] (`5059378`) - Faster boss
+### Fixed
+- Removed the shadow on every shard group (it dropped the boss to 13 fps). The header buttons are the same height.
+
+## [0.35.0] (`75b22a3`) - Group names and font
+### Changed
+- The last groups are named Divine and Celestial, and the original font is back.
+
+## [0.34.2] (`10a3ff9`) - Alignment
+### Changed
+- Drawn back arrow, 16 px side margins, 44 px controls and centered titles.
+
+## [0.34.1] (`5e14521`) - Design pass
+### Changed
+- The win buttons fit, outlines follow the text size, shadows are crisp, and the home buttons are CSS.
+
+## [0.34.0] (`c1a31b8`) - Group tabs
+### Added
+- Tabs for the level groups, finger-size pieces, home-style buttons and lighter music.
+
+## [0.33.0] (`3de057a`) - Faster first screen
+### Changed
+- The first screen downloads 0.3 MB instead of 3.7 MB, with smaller thumbnails.
+
+## [0.32.0] (`e2e16eb`) - Boss 2 and levels 31 to 58
+### Added
+- Boss 2 and levels 31 to 58.
+
+## [0.31.1] (`1e31516`) - Next group opens with the boss
+### Changed
+- The next group opens together with the boss, not after beating it.
+
+## [0.31.0] (`1402445`) - New levels animation
+### Added
+- An animation when a new group of levels opens.
+
+## [0.30.0] (`cf7dd9b`) - Straight to the boss
+### Added
+- After level 10 the game goes straight to the boss, whose lock breaks in lightning. Support for boss music.
+
 ## [0.29.0] (`b0e32ba`) - Tips
 ### Added
 - **Short tips that show once each** (kept on the device), in a small card with a

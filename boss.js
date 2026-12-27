@@ -27,7 +27,6 @@ const SPLIT_PROBABILITY = 0.35;   // כמה מהתאים מתפצלים לשני
 const TAP_SLOP = 6;               // פיקסלים: פחות מזה = לחיצה (סיבוב), יותר = גרירה
 const SNAP_FACTOR = 0.28;         // טווח ההדבקה, ביחס לגודל תא
 const BLEED_PX = 0.6;             // שבר מורחב קצת כדי שלא יישארו קווים בין חלקים מאוחדים
-     // כמה מהבמה תופסת התמונה כשהיא מושלמת
 
 let boss = null;                  // מצב הבוס הפעיל
 let boss_loadToken = 0;           // מבטל טעינת תמונה ישנה כשעוברים בוס מהר
@@ -458,6 +457,7 @@ function startBoss(index = 0) {
       stageW: 0, stageH: 0, S: 0, drag: null
     };
     boss.groups = boss.pieces.map(p => newGroup([p.id]));
+    updateBossHud();       // לפני המדידה: הכוכבים קובעים את גובה השורה שמעל הבמה
     layoutBossScale();
 
     // מפזרים עד שאין הדבקה מקרית כבר בהתחלה
@@ -466,12 +466,12 @@ function startBoss(index = 0) {
       if (!boss.groups.some(g => findMerge(g) || (g.rot % 360 === 0 && canvasOffset(g).dist <= snapTolerance()))) break;
     }
     renderBoss();
-    updateBossHud();
     window.tutorialHook?.bossStarted();
   };
   img.onerror = () => {
     if (token !== boss_loadToken) return;
     console.error("Boss image not found:", def.image);
+    window.tutorialHook?.pictureError();
   };
   img.src = def.image;
 }
@@ -570,6 +570,10 @@ function bossAfterMove(g) {
 
 document.addEventListener("pointerup", (e) => finishBossDrag(e, false));
 document.addEventListener("pointercancel", (e) => finishBossDrag(e, true));
+// יצאו מהחלון באמצע גרירה: השבר חוזר למקומו (אחרת הבוס נשאר "תפוס" ולא מגיב)
+window.addEventListener("blur", () => {
+  if (boss?.drag) finishBossDrag({ pointerId: boss.drag.pointerId }, true);
+});
 
 // =====================
 // Win
