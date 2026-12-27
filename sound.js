@@ -206,7 +206,9 @@ music.preload = "none";   // לא מורידים את המוזיקה לפני ש
 let musicUnlocked = false;
 let musicRouted = false;
 let musicGain = null;          // עוצמת המוזיקה (כשהיא עוברת דרך Web Audio)
-let currentTrack = "main";
+let currentTrack = "main";     // מה שמתנגן עכשיו
+let wantedTrack = "main";      // מה שצריך להתנגן (שונה מ-currentTrack רק בזמן המעבר)
+let musicLevel = MUSIC_VOLUME;
 let bossTrackMissing = false;  // קובץ הבוס לא נמצא
 
 // באייפון Safari מתעלם מ-music.volume ומנגן תמיד בעוצמה מלאה, ולכן המוזיקה
@@ -230,9 +232,10 @@ function routeMusic() {
 function updateMusic() {
   const shouldPlay = settings.music && musicUnlocked && !document.hidden;
   if (shouldPlay && music.paused) {
-    music.play().catch(() => {
-      // נחסם (למשל בלי אינטראקציה) - ננסה שוב בלחיצה הבאה
-      musicUnlocked = false;
+    music.play().catch((err) => {
+      // נחסם (למשל בלי אינטראקציה) - ננסה שוב בלחיצה הבאה.
+      // שגיאות אחרות (קובץ חסר, החלפת רצועה) אינן חסימה, ואסור שיכבו את המוזיקה
+      if (err?.name === "NotAllowedError") musicUnlocked = false;
     });
   } else if (!shouldPlay && !music.paused) {
     music.pause();
@@ -240,6 +243,7 @@ function updateMusic() {
 }
 
 function setMusicLevel(level) {
+  musicLevel = level;
   if (musicGain) musicGain.gain.value = level;
   else music.volume = level;
 }
@@ -262,7 +266,14 @@ function fadeMusic(from, to, done) {
 
 function setMusicTrack(name) {
   if (name === "boss" && bossTrackMissing) name = "main";
-  if (name === currentTrack) return;
+  if (name === wantedTrack) return;
+  wantedTrack = name;
+
+  // חזרו באמצע ההנמכה, לפני שהרצועה הוחלפה: רק מעלים חזרה
+  if (name === currentTrack) {
+    fadeMusic(musicLevel, MUSIC_VOLUME);
+    return;
+  }
 
   const swap = () => {
     currentTrack = name;
@@ -271,10 +282,12 @@ function setMusicTrack(name) {
   };
 
   if (!musicUnlocked || music.paused) {
+    clearInterval(musicFadeTimer);
+    setMusicLevel(MUSIC_VOLUME);
     swap();
     return;
   }
-  fadeMusic(MUSIC_VOLUME, 0, () => {
+  fadeMusic(musicLevel, 0, () => {
     swap();
     fadeMusic(0, MUSIC_VOLUME);
   });
@@ -284,8 +297,9 @@ function setMusicTrack(name) {
 music.addEventListener("error", () => {
   if (currentTrack !== "boss") return;
   bossTrackMissing = true;
-  currentTrack = "main";
+  currentTrack = wantedTrack = "main";
   music.src = MUSIC_TRACKS.main;
+  clearInterval(musicFadeTimer);
   setMusicLevel(MUSIC_VOLUME);
   updateMusic();
 });
@@ -299,6 +313,8 @@ function unlockMusic() {
 
 document.addEventListener("pointerdown", unlockMusic);
 document.addEventListener("keydown", unlockMusic);
+// במסך מגע pointerdown עוד לא נחשב "לחיצה" לדפדפן, ולכן המוזיקה התחילה רק בנגיעה השנייה. click כן
+document.addEventListener("click", () => { unlockMusic(); wakeAudio(); }, true);
 // עוצרים כשהאפליקציה ברקע או שהמסך כבוי
 document.addEventListener("visibilitychange", updateMusic);
 

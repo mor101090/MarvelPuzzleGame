@@ -1252,7 +1252,6 @@ html, body{
   .tip-anim i, .boss-veil, .boss-veil .lock-half, .boss-veil .lock-bolt{ animation: none; }
   .boss-veil, .lightning-flash{ display: none; }
 }
-}
 
 /* מדריך על מסך נמוך (טלפון לרוחב): קטן יותר וגולל אם צריך */
 .tip-card{

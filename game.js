@@ -130,6 +130,7 @@ let started = false;
 
 // מונע מטעינת תמונה ישנה לדרוס שלב חדש (למשל לחיצה מהירה על NEXT LEVEL)
 let loadToken = 0;
+let loadFailed = false;   // התמונה לא נטענה (למשל אין רשת): Play מנסה שוב
 
 // השהיה קצרה אחרי הניצחון כדי ליהנות מהתמונה המושלמת לפני מסך הניצחון
 const WIN_SCREEN_DELAY = 3500;
@@ -415,6 +416,7 @@ function syncMusicTrack() {
 function showScreen(screen) {
   cancelDrag();
   stopConfetti();
+  window.tutorialHook?.leave();
   window.leaveBossHook?.();   // boss.js מגדיר אותו אחרי שהוא נטען
   closeWinScreen();
   closeViewer();
@@ -450,7 +452,12 @@ playBtn?.addEventListener("click", () => {
   if (!started) {
     started = true;
     loadLevel(nextPlayableLevel(), 1);
+  } else if (gameOver) {
+    continueAfterWin();   // הפאזל כבר פתור (יצאו לפני או אחרי חלון הניצחון): ממשיכים הלאה
+  } else if (loadFailed) {
+    loadLevel(currentLevelIndex, currentDifficulty);
   } else {
+    updateHud();          // הכותרת יכולה להיות עדיין של שלב בוס
     layoutPuzzle();
   }
 });
@@ -461,7 +468,7 @@ backBtn?.addEventListener("click", () => {
 
 chooseLevelBtn?.addEventListener("click", showLevels);
 levelsBackBtn?.addEventListener("click", showHome);
-bossBtn?.addEventListener("click", showBoss);
+bossBtn?.addEventListener("click", () => showBoss());
 bossBackBtn?.addEventListener("click", showLevels);
 
 // =====================
@@ -597,10 +604,11 @@ function renderLevelSelect(reveal = -1) {
 // =====================
 // Boss select (שלב בוס אחרי כל 10 שלבים, לפני שעולים רמה - בקרוב)
 // =====================
+// נפתח כשמסיימים את השלב האחרון בקבוצה, באותו רגע שהקבוצה הבאה נפתחת (ראו groupOpenedByProgress)
 function isBossUnlocked(index) {
   if (UNLOCK_ALL_LEVELS) return true;
-  const group = levels.filter(level => level.category === index);
-  return group.length > 0 && group.every(level => isCompleted(levels.indexOf(level)));
+  const last = (index + 1) * LEVELS_PER_GROUP - 1;
+  return !!levels[last] && isCompleted(last);
 }
 
 function renderBossSelect(reveal = -1) {
@@ -632,7 +640,7 @@ function renderBossSelect(reveal = -1) {
       if (index === reveal) window.tutorialHook?.bossReveal(card, index);
     } else {
       card.className = "level-card is-locked";
-      card.setAttribute("aria-label", `Boss ${index + 1}, ${category.name}, coming soon`);
+      card.setAttribute("aria-label", `Boss ${index + 1}, ${category.name}, ${def ? "locked" : "coming soon"}`);
       card.innerHTML =
         LOCK_SVG +
         `<span class="level-tag">BOSS ${index + 1}<small>after ${category.name}</small></span>`;
@@ -657,7 +665,12 @@ let viewerIndex = -1;
 
 function openViewer(index) {
   viewerIndex = index;
-  viewerImg.src = levels[index].image;
+  // קודם מנקים (שלא תישאר התמונה של השלב הקודם), מראים את הקטנה מיד, ומחליפים לגדולה כשהיא מוכנה
+  viewerImg.removeAttribute("src");
+  viewerImg.src = levels[index].thumb;
+  const full = new Image();
+  full.onload = () => { if (viewerIndex === index) viewerImg.src = full.src; };
+  full.src = levels[index].image;
   viewerImg.alt = `Level ${index + 1}`;
   viewerCaption.innerHTML =
     `<span>LEVEL ${index + 1}</span><span class="card-stars">${starsHtml(1, 1)}<b>${totalStars(index)}/9</b></span>`;
@@ -724,6 +737,7 @@ function loadLevel(index, difficulty = 1) {
   currentImageSrc = levels[index].image;
 
   gameOver = false;
+  loadFailed = false;
   zoom = 1;
   moves = 0;
   stopConfetti();
@@ -750,13 +764,14 @@ function loadLevel(index, difficulty = 1) {
     shuffleTiles();
     renderTiles();
     layoutPuzzle();
-    window.tutorialHook?.levelStarted(imageAspect);
+    if (!bossMode) window.tutorialHook?.levelStarted(imageAspect);   // אולי כבר עברו לבוס
   };
 
   img.onerror = () => {
     if (token !== loadToken) return;
+    loadFailed = true;
     console.error("Image not found:", currentImageSrc);
-    alert(`Image not found: ${currentImageSrc}\nCheck filename (case-sensitive on GitHub Pages).`);
+    if (!bossMode && !gameScreen.classList.contains("hidden")) window.tutorialHook?.pictureError();
   };
 
   img.src = currentImageSrc;
@@ -766,7 +781,7 @@ function loadLevel(index, difficulty = 1) {
 // Layout (responsive)
 // =====================
 function layoutPuzzle() {
-  if (!tiles.length || gameScreen.classList.contains("hidden")) return;
+  if (!tiles.length || bossMode || gameScreen.classList.contains("hidden")) return;
 
   // המקום הפנוי: רוחב האזור ועד תחתית המסך (עובד גם כשהטלפון לרוחב)
   const wrapStyle = getComputedStyle(puzzleWrap);
@@ -802,6 +817,9 @@ function sizeBoard() {
 
   const tileWidth = puzzleWidth / cols;
   const tileHeight = puzzleHeight / rows;
+
+  // גודל החלקים השתנה באמצע גרירה (זום, סיבוב הטלפון): החלק שביד כבר לא מתאים ללוח, מחזירים אותו
+  if (dragGrab && Math.abs(dragGrab.tileW - tileWidth) > 0.5) cancelDrag();
 
   // המסגרת גדלה ומתכווצת יחד עם החלקים. החלון שמסביבה לא יוצא מהמסך וגולל במקום
   boardViewport.style.width = puzzleWidth + "px";
@@ -892,11 +910,15 @@ boardScroller?.addEventListener("pointerdown", (e) => {
   activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (activeTouches.size === 2) {
     cancelDrag(); // האצבע הראשונה התחילה לגרור - מבטלים, זו צביטה
-    const t = touchPair();
-    const p = boardPointAt(t.midX, t.midY);
-    pinch = { dist: t.dist || 1, zoom, contentX: p.contentX, contentY: p.contentY };
+    startPinch();
   }
 }, { capture: true });
+
+function startPinch() {
+  const t = touchPair();
+  const p = boardPointAt(t.midX, t.midY);
+  pinch = { dist: t.dist || 1, zoom, contentX: p.contentX, contentY: p.contentY };
+}
 
 document.addEventListener("pointermove", (e) => {
   if (!activeTouches.has(e.pointerId)) return;
@@ -909,8 +931,9 @@ document.addEventListener("pointermove", (e) => {
 });
 
 function endTouch(e) {
-  activeTouches.delete(e.pointerId);
+  if (!activeTouches.delete(e.pointerId)) return;
   if (activeTouches.size < 2) pinch = null;
+  else startPinch();   // הורידו אצבע אחת משלוש: מודדים מחדש, אחרת הזום קופץ
 }
 document.addEventListener("pointerup", endTouch);
 document.addEventListener("pointercancel", endTouch);
@@ -977,6 +1000,7 @@ function shuffleTiles() {
 // אנימציית החלפה: החלקים גולשים למקום החדש במקום לקפוץ (FLIP)
 // =====================
 const SWAP_MS = 260;
+let glideId = 0;
 
 function captureTilePositions() {
   const map = new Map();
@@ -1013,6 +1037,8 @@ function animateTilesFrom(first) {
     moving.push(tile);
   });
   if (!moving.length) return;
+  const id = ++glideId;
+  moving.forEach(tile => { tile.glideId = id; });
 
   void puzzle.offsetWidth;                 // מחייב חישוב מקום לפני שמתחילים לגלוש
   moving.forEach(tile => {
@@ -1021,6 +1047,7 @@ function animateTilesFrom(first) {
   });
   setTimeout(() => {
     moving.forEach(tile => {
+      if (tile.glideId !== id) return;     // החלק כבר בתנועה חדשה, לא קוטעים אותה
       tile.style.transition = "";
       tile.style.position = "";
       tile.style.zIndex = "";
@@ -1346,7 +1373,11 @@ document.addEventListener("touchmove", (e) => {
 document.addEventListener("pointermove", onPointerMove);
 document.addEventListener("pointerup", onPointerUp);
 document.addEventListener("pointercancel", cancelDrag);
-window.addEventListener("blur", cancelDrag);
+window.addEventListener("blur", () => {
+  cancelDrag();
+  activeTouches.clear();
+  pinch = null;
+});
 
 // =====================
 // Win
@@ -1374,10 +1405,23 @@ function checkWin() {
   // פעם ראשונה שמסיימים שלב אחרון בקבוצה (שלב 10): אחרי ההתרגשות עוברים ישר לבוס,
   // והמנעול שלו נשבר בברק. בלי חלון כוכבים ובלי כפתור
   winTimer = setTimeout(() => {
-    const group = bossAfterLevel(currentLevelIndex);
-    if (group >= 0 && window.tutorialHook?.bossRevealPending(group)) showBoss(group);
+    const group = pendingBossReveal();
+    if (group >= 0) showBoss(group);
     else openWinScreen(earned);
   }, WIN_SCREEN_DELAY);
+}
+
+// הבוס שנפתח בשלב שהרגע סיימו ועוד לא הראו את האנימציה שלו (או -1)
+function pendingBossReveal() {
+  const group = bossAfterLevel(currentLevelIndex);
+  return group >= 0 && window.tutorialHook?.bossRevealPending(group) ? group : -1;
+}
+
+// Play מדף הבית כשהשלב הנוכחי כבר פתור
+function continueAfterWin() {
+  const group = pendingBossReveal();
+  if (group >= 0) showBoss(group);
+  else goNext();
 }
 
 // =====================

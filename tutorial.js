@@ -43,15 +43,19 @@ const tipOkBtn = document.getElementById("tipOkBtn");
 let openTipKey = null;
 let tipDelayTimer = null;
 
+// גם בזיכרון: כשהאחסון חסום (חלון פרטי וכו') כל מדריך יופיע פעם אחת עד רענון, ולא בכל שלב
+let seenNow = {};
+
 function tipsSeen() {
   try {
-    return JSON.parse(localStorage.getItem(TIPS_KEY)) || {};
+    return { ...JSON.parse(localStorage.getItem(TIPS_KEY)), ...seenNow };
   } catch {
-    return {};
+    return seenNow;
   }
 }
 
 function markTipSeen(key) {
+  seenNow[key] = true;
   try {
     localStorage.setItem(TIPS_KEY, JSON.stringify({ ...tipsSeen(), [key]: true }));
   } catch {
@@ -63,10 +67,15 @@ function showTip(key) {
   const tip = TIPS[key];
   if (!tip || tipsSeen()[key] || openTipKey) return false;
 
-  openTipKey = key;
   markTipSeen(key);
+  openTipCard(key, tip);
+  return true;
+}
+
+function openTipCard(key, tip) {
+  openTipKey = key;
   tipTitle.textContent = tip.title;
-  tipAnim.className = `tip-anim tip-anim--${tip.anim}`;
+  tipAnim.className = tip.anim ? `tip-anim tip-anim--${tip.anim}` : "hidden";
   tipAnim.innerHTML = tip.anim === "pinch" ? "<i></i><i></i>" : "<i></i>";
   tipText.replaceChildren(...tip.lines.map(line => {
     const p = document.createElement("p");
@@ -74,7 +83,6 @@ function showTip(key) {
     return p;
   }));
   tipModal.classList.remove("hidden");
-  return true;
 }
 
 function closeTip() {
@@ -83,6 +91,9 @@ function closeTip() {
 }
 
 tipOkBtn?.addEventListener("click", closeTip);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && openTipKey) closeTip();
+});
 
 // הטלפון הסתובב לרוחב בזמן שהרמז פתוח - הוא כבר לא נחוץ
 window.addEventListener("resize", () => {
@@ -95,11 +106,17 @@ function cancelPendingTip() {
 }
 
 window.tutorialHook = {
+  // נקרא בכל מעבר מסך
+  leave() {
+    cancelPendingTip();
+    document.querySelector(".unlock-banner")?.remove();
+  },
+
   // נקרא כששלב רגיל נטען (aspect = רוחב/גובה התמונה)
   levelStarted(aspect) {
     cancelPendingTip();
     tipDelayTimer = setTimeout(() => {
-      if (gameScreen.classList.contains("hidden")) return;
+      if (bossMode || gameScreen.classList.contains("hidden")) return;
       if (!tipsSeen().welcome) {
         showTip("welcome");
       } else if (aspect >= 1.3 && window.innerWidth <= 700 && window.innerHeight > window.innerWidth) {
@@ -149,11 +166,16 @@ window.tutorialHook = {
     const flash = document.createElement("div");
     flash.className = "lightning-flash";
     document.body.appendChild(flash);
-    setTimeout(() => { playSound("lockBreak"); vibrate([60, 30, 120, 40, 60]); }, 450);
+    const left = () => !card.isConnected || bossScreen.classList.contains("hidden");
+    setTimeout(() => {
+      if (left()) return;
+      playSound("lockBreak");
+      vibrate([60, 30, 120, 40, 60]);
+    }, 450);
     setTimeout(() => flash.remove(), 1400);
     setTimeout(() => {
       veil.remove();
-      showTip("boss");
+      if (!left()) showTip("boss");   // עזבו את המסך: ההסבר יופיע כשיתחילו בוס
     }, 2500);
     return true;
   },
@@ -188,8 +210,17 @@ window.tutorialHook = {
     }, 250);
   },
 
+  // התמונה לא נטענה. חלון בתוך הדף ולא alert, כי בדף ההדגמה הדפדפן חוסם alert והמסך נשאר ריק בלי הסבר
+  pictureError() {
+    openTipCard("error", {
+      title: "NO PICTURE",
+      lines: ["The picture could not be loaded. Check your connection, go back and try again."]
+    });
+  },
+
   // לכפתור "הצג מדריכים שוב" בהגדרות
   reset() {
+    seenNow = {};
     try {
       localStorage.removeItem(TIPS_KEY);
     } catch {
