@@ -4,7 +4,7 @@ All notable changes to Marvel Puzzle Game are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/): new features bump the
 minor number (0.X.0), bug fixes only bump the patch number (0.0.X).
 
-## [0.36.3] - Audit and bug fixes
+## [0.36.3] (`5e8c1c7`) - Audit and bug fixes
 ### Fixed
 - **Play after a finished level** opened the solved board with no way to go on. It now goes to the next
   level (or to the boss that was just opened).
