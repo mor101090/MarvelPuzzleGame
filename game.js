@@ -273,12 +273,38 @@ function estimatedBoardSize(aspect) {
 
 // cols x rows לשלב ולרמה, כך שהחלקים קרובים לריבוע ולא קטנים מ-MIN_TILE_PX
 function gridFor(index, difficulty, aspect) {
+  const grid = cappedGrid(index, difficulty, aspect);
+  return difficulty === 2 ? distinctMedium(index, aspect, grid) : grid;
+}
+
+// הרשת הרצויה, אחרי ההגבלה לגודל אצבע במסך הזה
+function cappedGrid(index, difficulty, aspect) {
   const grid = idealGrid(index, difficulty, aspect);
   const board = estimatedBoardSize(aspect);
   return {
     cols: Math.max(2, Math.min(grid.cols, Math.floor(board.w / MIN_TILE_PX))),
     rows: Math.max(2, Math.min(grid.rows, Math.floor(board.h / MIN_TILE_PX)))
   };
+}
+
+// בטלפון ההגבלה חתכה לפעמים את הבינוני ואת הקשה לאותה רשת בדיוק. במקרה כזה הבינוני מקבל
+// מספר חלקים באמצע הדרך בין הקל לקשה, עם חלקים הכי קרובים לריבוע
+function distinctMedium(index, aspect, medium) {
+  const easy = cappedGrid(index, 1, aspect), hard = cappedGrid(index, 3, aspect);
+  const min = easy.cols * easy.rows, max = hard.cols * hard.rows;
+  if (medium.cols * medium.rows < max) return medium;
+
+  const target = Math.sqrt(min * max);
+  let best = null;
+  for (let c = 2; c <= hard.cols; c++) {
+    for (let r = 2; r <= hard.rows; r++) {
+      const n = c * r;
+      if (n <= min || n >= max) continue;
+      const score = Math.abs(Math.log(n / target)) + Math.abs(Math.log(aspect * r / c)) / 2;
+      if (!best || score < best.score) best = { cols: c, rows: r, score };
+    }
+  }
+  return best ? { cols: best.cols, rows: best.rows } : medium;   // אין מספר באמצע (מסך קטן מאוד)
 }
 
 // מספר החלקים בפועל (אחרי ההגבלה לגודל אצבע)
