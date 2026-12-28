@@ -4,6 +4,14 @@ All notable changes to Marvel Puzzle Game are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/): new features bump the
 minor number (0.X.0), bug fixes only bump the patch number (0.0.X).
 
+## [0.36.4] - Medium is no longer the same as Hard on phones
+### Fixed
+- On a phone held upright 13 levels (32, 34, 38-40, 46-51, 55 and 57) had the same number of pieces in Medium
+  and Hard, because pieces are never smaller than a finger. Medium now gets a number between Easy and Hard
+  (for example level 32: 36, 50 and 66 pieces). It helps on a phone held sideways too, but where the screen is so low that there is
+  no size between Easy and Hard, a few levels still share one.
+  Easy, Hard and every level that already had three different sizes are unchanged.
+
 ## [0.36.3] (`5e8c1c7`) - Audit and bug fixes
 ### Fixed
 - **Play after a finished level** opened the solved board with no way to go on. It now goes to the next
